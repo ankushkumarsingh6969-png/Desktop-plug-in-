@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1426">
+<title>Pocket Desktop</title>
+<style>
+  :root{
+    --ink:#14213D; --night:#0c1426; --glass:#0c1426ee;
+    --win:#EEF1F5; --bar:#DCE2EB; --text:#1b2333; --muted:#5b6679;
+    --sun:#F2A65A; --line:#c9d1de;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);
+    font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
+    touch-action:manipulation;overscroll-behavior:none}
+  button{font:inherit;color:inherit;cursor:pointer}
+
+  #desk{position:fixed;left:0;right:0;top:0;bottom:48px;overflow:hidden;
+    background:
+      radial-gradient(120% 55% at 50% 108%, #F2A65A66, transparent 62%),
+      linear-gradient(180deg,#0f1a33 0%,#272a55 68%,#4a3560 100%)}
+  #icons{position:absolute;inset:0;padding:12px;display:grid;
+    grid-template-columns:repeat(auto-fill,76px);grid-auto-rows:88px;gap:4px;align-content:start}
+  .ic{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;
+    padding:6px 2px;border-radius:10px;color:#fff;text-shadow:0 1px 3px #000a}
+  .ic:active{background:#ffffff22}
+  .ic .g{font-size:30px;line-height:1.1}
+  .ic .n{font-size:12px;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .win{position:absolute;display:flex;flex-direction:column;background:var(--win);
+    border-radius:10px;box-shadow:0 10px 30px #0008,0 0 0 1px #0003;overflow:hidden}
+  .win.mini{display:none}
+  .win.maxed{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0}
+  .bar{display:flex;align-items:center;gap:2px;height:40px;padding-left:10px;background:var(--bar);
+    border-bottom:2px solid transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+  .win.on .bar{background:#fff;border-bottom-color:var(--sun)}
+  .bar .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .bar .i{margin-right:6px}
+  .bar button{width:38px;height:38px;border:0;background:none;font-size:16px;border-radius:8px;color:var(--muted)}
+  .bar button:active{background:#0001}
+  .bar .cls:active{background:#e4572e;color:#fff}
+  .body{flex:1;min-height:0;position:relative;overflow:auto}
+  .body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+  .grip{position:absolute;right:0;bottom:0;width:26px;height:26px;touch-action:none;cursor:nwse-resize;
+    background:linear-gradient(135deg,transparent 55%,var(--muted) 55%,var(--muted) 62%,transparent 62%,transparent 72%,var(--muted) 72%,var(--muted) 79%,transparent 79%)}
+  .win.maxed .grip{display:none}
+  #desk.dragging iframe{pointer-events:none}
+
+  #tb{position:fixed;left:0;right:0;bottom:0;height:48px;display:flex;align-items:center;gap:6px;
+    padding:0 6px calc(env(safe-area-inset-bottom,0px)) 6px;background:var(--glass);
+    border-top:1px solid #ffffff1a;backdrop-filter:blur(8px)}
+  #startbtn{width:40px;height:36px;border:0;border-radius:8px;background:var(--sun);color:#2a1a05;font-size:18px;font-weight:700}
+  #tasks{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+  #tasks::-webkit-scrollbar{display:none}
+  .task{flex:0 0 auto;max-width:130px;height:34px;padding:0 10px;border:0;border-radius:8px;
+    background:#ffffff14;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .task.on{background:#ffffff33;box-shadow:inset 0 -2px 0 var(--sun)}
+  #clock{color:#fff;font-variant-numeric:tabular-nums;padding:0 6px;font-size:14px}
+
+  #start{position:fixed;left:6px;bottom:54px;width:min(320px,calc(100vw - 12px));max-height:62vh;overflow:auto;
+    background:var(--win);border-radius:12px;box-shadow:0 12px 36px #000a;padding:6px;display:none}
+  #start.open{display:block}
+  #start button{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border:0;background:none;
+    text-align:left;border-radius:8px}
+  #start button:active{background:var(--bar)}
+  #start .g{font-size:22px;width:30px;text-align:center}
+  #start hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+
+  /* apps */
+  .pad{padding:14px}
+  textarea.notes{width:100%;height:100%;border:0;resize:none;padding:14px;font:inherit;background:#fff;color:var(--text);outline:none}
+  .calc{display:flex;flex-direction:column;height:100%;background:#fff}
+  .disp{padding:18px 14px;font-size:30px;text-align:right;min-height:76px;word-break:break-all;background:var(--win);border-bottom:1px solid var(--line)}
+  .keys{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line)}
+  .keys button{border:0;background:#fff;font-size:22px;min-height:44px}
+  .keys button:active{background:var(--bar)}
+  .keys .op{background:var(--win)}
+  .keys .eq{background:var(--sun);font-weight:700}
+  .pm h2{font-size:15px;margin:0 0 6px}
+  .pm p{margin:0 0 10px;color:var(--muted)}
+  .pm .row{display:flex;gap:8px;margin-bottom:8px}
+  .pm input{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+  .pm .pri{padding:0 16px;border:0;border-radius:8px;background:var(--sun);font-weight:700;color:#2a1a05}
+  .pm .msg{min-height:1.4em;color:var(--text)}
+  .pm .msg.err{color:#b3321a}
+  .pm .item{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  .pm .item .g{font-size:24px;width:32px;text-align:center}
+  .pm .item .m{flex:1;min-width:0}
+  .pm .item .m b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pm .item .m small{color:var(--muted)}
+  .pm .item button{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .pm details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+  .pm pre{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:12px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="desk"><div id="icons"></div></div>
+<div id="start"></div>
+<div id="tb">
+  <button id="startbtn" aria-label="Start menu">▦</button>
+  <div id="tasks"></div>
+  <div id="clock"></div>
+</div>
+
+<!-- Sample plugin: Weather (uses open-meteo.com, no key) -->
+<template id="s-weather">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body{margin:0;padding:14px;font:16px/1.4 system-ui,sans-serif;background:#EEF1F5;color:#1b2333}
+  form{display:flex;gap:8px;margin-bottom:14px}
+  input{flex:1;min-width:0;padding:10px;border:1px solid #c9d1de;border-radius:8px;font:inherit}
+  button{padding:0 16px;border:0;border-radius:8px;background:#F2A65A;font-weight:700}
+  .big{font-size:54px;font-weight:300;line-height:1.1}
+  .row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #c9d1de}
+</style>
+<form id="f"><input id="q" placeholder="City name" autocomplete="off"><button>Search</button></form>
+<div id="out">Type a city to see its weather.</div>
+<script>
+var names={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Heavy showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
+document.getElementById('f').onsubmit=async function(e){
+  e.preventDefault();
+  var out=document.getElementById('out'), q=document.getElementById('q').value.trim();
+  if(!q) return;
+  out.textContent='Looking up '+q+'…';
+  try{
+    var g=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(q))).json();
+    if(!g.results){out.textContent='No city found. Check the spelling.';return}
+    var c=g.results[0];
+    var w=await (await fetch('https://api.open-meteo.com/v1/forecast?latitude='+c.latitude+'&longitude='+c.longitude+'&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min&timezone=auto')).json();
+    var k=w.current;
+    out.innerHTML='<div><b></b></div><div class="big"></div><div class="d"></div>'+
+      '<div class="row"><span>Today</span><span class="h"></span></div>'+
+      '<div class="row"><span>Wind</span><span class="w"></span></div>'+
+      '<div class="row"><span>Humidity</span><span class="u"></span></div>';
+    out.querySelector('b').textContent=c.name+(c.country?', '+c.country:'');
+    out.querySelector('.big').textContent=Math.round(k.temperature_2m)+'°C';
+    out.querySelector('.d').textContent=names[k.weather_code]||'—';
+    out.querySelector('.h').textContent=Math.round(w.daily.temperature_2m_min[0])+'° to '+Math.round(w.daily.temperature_2m_max[0])+'°';
+    out.querySelector('.w').textContent=Math.round(k.wind_speed_10m)+' km/h';
+    out.querySelector('.u').textContent=k.relative_humidity_2m+'%';
+  }catch(err){out.textContent='Couldn’t load the weather. Check your internet connection.'}
+};
+</script>
+</template>
+
+<!-- Sample plugin: Hacker News reader (uses the public HN API, no key) -->
+<template id="s-news">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body{margin:0;padding:10px 14px;font:15px/1.4 system-ui,sans-serif;background:#EEF1F5;color:#1b2333}
+  a{display:block;padding:10px 0;border-bottom:1px solid #c9d1de;color:inherit;text-decoration:none}
+  a b{font-weight:600}
+  small{color:#5b6679}
+  button{margin:6px 0 10px;padding:8px 14px;border:0;border-radius:8px;background:#F2A65A;font-weight:700}
+</style>
+<button id="r">Refresh</button>
+<div id="list">Loading top stories…</div>
+<script>
+async function load(){
+  var list=document.getElementById('list');
+  list.textContent='Loading top stories…';
+  try{
+    var ids=await (await fetch('https://hacker-news.firebaseio.com/v0/topstories.json')).json();
+    var items=await Promise.all(ids.slice(0,20).map(function(id){return fetch('https://hacker-news.firebaseio.com/v0/item/'+id+'.json').then(function(r){return r.json()})}));
+    list.innerHTML='';
+    items.forEach(function(s){
+      if(!s||!s.title) return;
+      var a=document.createElement('a');
+      a.href=s.url||('https://news.ycombinator.com/item?id='+s.id);
+      a.target='_blank'; a.rel='noopener';
+      var b=document.createElement('b'); b.textContent=s.title;
+      var m=document.createElement('small'); m.textContent=s.score+' points · '+(s.descendants||0)+' comments';
+      a.appendChild(b); a.appendChild(document.createElement('br')); a.appendChild(m);
+      list.appendChild(a);
+    });
+  }catch(e){list.textContent='Couldn’t load stories. Check your internet connection.'}
+}
+document.getElementById('r').onclick=load; load();
+</script>
+</template>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var desk=$('#desk'), iconsEl=$('#icons'), startEl=$('#start'), tasksEl=$('#tasks');
+
+/* ---------- storage ---------- */
+var store={
+  get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+};
+var plugins=store.get('pd.plugins',null);
+if(!plugins){
+  plugins=[
+    {id:'sample/weather',name:'Weather',icon:'⛅',html:$('#s-weather').innerHTML,sample:true},
+    {id:'sample/news',name:'News',icon:'📰',html:$('#s-news').innerHTML,sample:true}
+  ];
+  store.set('pd.plugins',plugins);
+}
+function savePlugins(){return store.set('pd.plugins',plugins)}
+
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+/* ---------- built-in apps ---------- */
+var builtins=[
+  {id:'notes',name:'Notes',icon:'📝',build:notesApp,w:420,h:380},
+  {id:'calc',name:'Calculator',icon:'🧮',build:calcApp,w:300,h:440},
+  {id:'plugins',name:'Plugins',icon:'🧩',build:pluginsApp,w:460,h:520,single:true}
+];
+
+function notesApp(body){
+  var t=el('textarea','notes');
+  t.placeholder='Write something. It saves as you type.';
+  t.value=store.get('pd.notes','');
+  t.addEventListener('input',function(){store.set('pd.notes',t.value)});
+  body.appendChild(t);
+}
+
+function calcApp(body){
+  var ex='';
+  var wrap=el('div','calc'), disp=el('div','disp','0'), keys=el('div','keys');
+  var layout=['C','(',')','⌫','7','8','9','÷','4','5','6','×','1','2','3','−','0','.','=','+'];
+  function show(){disp.textContent=ex||'0'}
+  function evalEx(){
+    var s=ex.replace(/÷/g,'/').replace(/×/g,'*').replace(/−/g,'-');
+    if(!/^[0-9+\-*\/.() ]+$/.test(s)) return 'Error';
+    try{var r=Function('"use strict";return ('+s+')')();return isFinite(r)?String(+r.toFixed(10)):'Error'}catch(e){return 'Error'}
+  }
+  layout.forEach(function(k){
+    var b=el('button',k==='='?'eq':('÷×−+'.indexOf(k)>-1||'C()⌫'.indexOf(k)>-1)?'op':'',k);
+    b.addEventListener('click',function(){
+      if(k==='C') ex='';
+      else if(k==='⌫') ex=ex.slice(0,-1);
+      else if(k==='=') ex=ex?evalEx():'';
+      else { if(ex==='Error') ex=''; ex+=k; }
+      show();
+    });
+    keys.appendChild(b);
+  });
+  wrap.appendChild(disp);wrap.appendChild(keys);body.appendChild(wrap);
+}
+
+/* ---------- plugin install from GitHub ---------- */
+function parseRepo(input){
+  var s=String(input||'').trim().replace(/^https?:\/\//i,'').replace(/^www\./i,'');
+  if(!/^github\.com\//i.test(s)) s='github.com/'+s;
+  var p=s.split(/[?#]/)[0].split('/').filter(Boolean);
+  if(p.length<3) return null;
+  var r={owner:p[1],repo:p[2].replace(/\.git$/,''),branch:null,dir:''};
+  if(p[3]==='tree'&&p[4]){r.branch=p[4];r.dir=p.slice(5).join('/')}
+  return r;
+}
+async function installFromGitHub(input){
+  var r=parseRepo(input);
+  if(!r) throw new Error('That doesn’t look like a GitHub repo. Use github.com/owner/repo.');
+  if(!r.branch){
+    var res=await fetch('https://api.github.com/repos/'+r.owner+'/'+r.repo);
+    if(res.status===404) throw new Error('Repo not found. It may be private or misspelled.');
+    if(!res.ok) throw new Error('GitHub didn’t respond (code '+res.status+'). Try again in a minute.');
+    r.branch=(await res.json()).default_branch;
+  }
+  var dir=r.dir?r.dir+'/':'';
+  var raw='https://raw.githubusercontent.com/'+r.owner+'/'+r.repo+'/'+r.branch+'/'+dir;
+  var meta={};
+  var mres=await fetch(raw+'plugin.json');
+  if(mres.ok){try{meta=await mres.json()}catch(e){throw new Error('plugin.json in that repo isn’t valid JSON.')}}
+  var main=String(meta.main||'index.html').replace(/^\/+/,'');
+  var hres=await fetch(raw+main);
+  if(!hres.ok) throw new Error('Couldn’t find '+main+' in that repo.');
+  var html=await hres.text();
+  var mainDir=main.indexOf('/')>-1?main.slice(0,main.lastIndexOf('/')+1):'';
+  var base='https://cdn.jsdelivr.net/gh/'+r.owner+'/'+r.repo+'@'+r.branch+'/'+dir+mainDir;
+  var tag='<base href="'+base+'">';
+  html=/<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,function(m){return m+tag}):tag+html;
+  var icon=Array.from(String(meta.icon||'🧩'))[0];
+  if(/^[\w]/.test(icon)&&icon.length===1) icon='🧩';
+  var p={
+    id:r.owner+'/'+r.repo+(r.dir?'/'+r.dir:''),
+    name:String(meta.name||r.repo).slice(0,40),
+    icon:icon,html:html,
+    repo:'github.com/'+r.owner+'/'+r.repo+(r.dir?'/tree/'+r.branch+'/'+r.dir:'')
+  };
+  var i=plugins.findIndex(function(x){return x.id===p.id});
+  if(i>-1) plugins[i]=p; else plugins.push(p);
+  if(!savePlugins()){
+    if(i>-1){} else plugins.pop();
+    throw new Error('Not enough storage left on this phone for that plugin.');
+  }
+  return p;
+}
+
+function pluginsApp(body,win){
+  var wrap=el('div','pm pad');
+  wrap.innerHTML=
+    '<h2>Add a plugin</h2>'+
+    '<p>Paste the link to a GitHub repo that holds a web plugin.</p>'+
+    '<div class="row"><input id="gh" placeholder="github.com/owner/repo" autocapitalize="off" autocomplete="off" spellcheck="false">'+
+    '<button class="pri" id="go">Install</button></div>'+
+    '<p class="msg" id="msg"></p>'+
+    '<h2>Installed</h2><div id="list"></div>'+
+    '<details><summary>Make your own plugin</summary>'+
+    '<p>A plugin is a GitHub repo with an index.html file. Add a plugin.json to set its name and icon:</p>'+
+    '<pre>{\n  "name": "My plugin",\n  "icon": "🎲",\n  "main": "index.html"\n}</pre>'+
+    '<p>Plugins run in a sandbox. They can use the internet and load files from their own repo, but can’t touch the desktop or other plugins.</p>'+
+    '</details>';
+  body.appendChild(wrap);
+  var gh=wrap.querySelector('#gh'), go=wrap.querySelector('#go'), msg=wrap.querySelector('#msg'), list=wrap.querySelector('#list');
+
+  function say(t,err){msg.textContent=t;msg.className='msg'+(err?' err':'')}
+  function renderList(){
+    list.innerHTML='';
+    plugins.forEach(function(p){
+      var row=el('div','item');
+      row.appendChild(el('span','g',p.icon));
+      var m=el('div','m'); m.appendChild(el('b',null,p.name)); m.appendChild(el('small',null,p.sample?'Sample plugin':p.id)); row.appendChild(m);
+      var open=el('button',null,'Open'); open.onclick=function(){openPlugin(p)}; row.appendChild(open);
+      if(p.repo){var up=el('button',null,'Update');up.onclick=function(){doInstall(p.repo,true)};row.appendChild(up)}
+      var rm=el('button',null,'Remove');
+      rm.onclick=function(){
+        plugins=plugins.filter(function(x){return x.id!==p.id});
+        savePlugins();closeWinsFor('plugin:'+p.id);refresh();
+      };
+      row.appendChild(rm);list.appendChild(row);
+    });
+    if(!plugins.length) list.appendChild(el('p',null,'Nothing installed yet.'));
+  }
+  async function doInstall(input,isUpdate){
+    var r=parseRepo(input);
+    if(!r){say('That doesn’t look like a GitHub repo. Use github.com/owner/repo.',true);return}
+    if(!isUpdate&&!confirm('Install '+r.owner+'/'+r.repo+'?\n\nThis runs code written by '+r.owner+' in a sandbox. Only install plugins you trust.')) return;
+    go.disabled=true;say((isUpdate?'Updating ':'Installing ')+r.owner+'/'+r.repo+'…');
+    try{
+      var p=await installFromGitHub(input);
+      say((isUpdate?'Updated ':'Installed ')+p.name+'.');gh.value='';
+      closeWinsFor('plugin:'+p.id);refresh();
+    }catch(e){
+      say(e.message==='Failed to fetch'?'No internet connection, or GitHub blocked the request.':e.message,true);
+    }
+    go.disabled=false;
+  }
+  go.onclick=function(){if(gh.value.trim()) doInstall(gh.value,false)};
+  gh.addEventListener('keydown',function(e){if(e.key==='Enter')go.click()});
+  win.refreshList=renderList;renderList();
+}
+
+/* ---------- window manager ---------- */
+var wins=[], zTop=10, spawnCount=0;
+
+function openApp(app){
+  if(app.single){
+    var ex=wins.find(function(w){return w.key===app.id});
+    if(ex){restore(ex);return}
+  }
+  makeWin(app.id,app.name,app.icon,app.w,app.h,function(body,win){app.build(body,win)});
+}
+function openPlugin(p){
+  var key='plugin:'+p.id;
+  var ex=wins.find(function(w){return w.key===key});
+  if(ex){restore(ex);return}
+  makeWin(key,p.name,p.icon,440,520,function(body){
+    var f=document.createElement('iframe');
+    f.setAttribute('sandbox','allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals');
+    f.setAttribute('referrerpolicy','no-referrer');
+    f.title=p.name;f.srcdoc=p.html;body.appendChild(f);
+  });
+}
+function makeWin(key,title,icon,w,h,build){
+  var W=desk.clientWidth,H=desk.clientHeight,n=spawnCount++%5;
+  var node=el('div','win');
+  if(W<700){w=W-16;h=Math.min(H-16,Math.max(300,h));node.style.left='8px';node.style.top=Math.min(8+n*28,H-h)+'px'}
+  else{w=Math.min(w,W-40);h=Math.min(h,H-40);node.style.left=(40+n*30)+'px';node.style.top=(30+n*30)+'px'}
+  node.style.width=w+'px';node.style.height=h+'px';
+
+  var bar=el('div','bar');
+  bar.appendChild(el('span','i',icon));bar.appendChild(el('span','t',title));
+  var bmin=el('button','min','–'),bmax=el('button','max','▢'),bcls=el('button','cls','✕');
+  bmin.setAttribute('aria-label','Minimize');bmax.setAttribute('aria-label','Maximize');bcls.setAttribute('aria-label','Close');
+  bar.appendChild(bmin);bar.appendChild(bmax);bar.appendChild(bcls);
+  var body=el('div','body'), grip=el('div','grip');
+  node.appendChild(bar);node.appendChild(body);node.appendChild(grip);
+  desk.appendChild(node);
+
+  var win={key:key,title:title,icon:icon,node:node};
+  wins.push(win);
+  build(body,win);
+  node.addEventListener('pointerdown',function(){focus(win)},true);
+  bmin.onclick=function(){node.classList.add('mini');win.min=true;renderTasks()};
+  bmax.onclick=function(){node.classList.toggle('maxed')};
+  bcls.onclick=function(){closeWin(win)};
+  dragify(node,bar);resizify(node,grip);
+  focus(win);
+}
+function focus(win){
+  win.node.style.zIndex=++zTop;
+  wins.forEach(function(w){w.node.classList.toggle('on',w===win)});
+  renderTasks();
+}
+function restore(win){win.node.classList.remove('mini');win.min=false;focus(win)}
+function closeWin(win){win.node.remove();wins=wins.filter(function(w){return w!==win});renderTasks()}
+function closeWinsFor(key){wins.filter(function(w){return w.key===key}).forEach(closeWin)}
+
+function dragify(node,bar){
+  var on=false,sx,sy,ox,oy;
+  bar.addEventListener('pointerdown',function(e){
+    if(e.target.closest('button')||node.classList.contains('maxed')) return;
+    on=true;sx=e.clientX;sy=e.clientY;ox=node.offsetLeft;oy=node.offsetTop;
+    bar.setPointerCapture(e.pointerId);desk.classList.add('dragging');
+  });
+  bar.addEventListener('pointermove',function(e){
+    if(!on) return;
+    var x=ox+e.clientX-sx,y=oy+e.clientY-sy;
+    x=Math.min(Math.max(x,80-node.offsetWidth),desk.clientWidth-80);
+    y=Math.min(Math.max(y,0),desk.clientHeight-40);
+    node.style.left=x+'px';node.style.top=y+'px';
+  });
+  function end(){on=false;desk.classList.remove('dragging')}
+  bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',end);
+  bar.addEventListener('dblclick',function(e){if(!e.target.closest('button'))node.classList.toggle('maxed')});
+}
+function resizify(node,grip){
+  var on=false,sx,sy,ow,oh;
+  grip.addEventListener('pointerdown',function(e){
+    on=true;sx=e.clientX;sy=e.clientY;ow=node.offsetWidth;oh=node.offsetHeight;
+    grip.setPointerCapture(e.pointerId);desk.classList.add('dragging');
+  });
+  grip.addEventListener('pointermove',function(e){
+    if(!on) return;
+    node.style.width=Math.max(240,ow+e.clientX-sx)+'px';
+    node.style.height=Math.max(180,oh+e.clientY-sy)+'px';
+  });
+  function end(){on=false;desk.classList.remove('dragging')}
+  grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end);
+}
+
+/* ---------- taskbar, icons, start menu ---------- */
+function renderTasks(){
+  tasksEl.innerHTML='';
+  wins.forEach(function(w){
+    var b=el('button','task'+(w.node.classList.contains('on')&&!w.min?' on':''),w.icon+' '+w.title);
+    b.onclick=function(){
+      if(w.min) restore(w);
+      else if(w.node.classList.contains('on')){w.node.classList.add('mini');w.min=true;renderTasks()}
+      else focus(w);
+    };
+    tasksEl.appendChild(b);
+  });
+}
+function allApps(){
+  var list=builtins.slice();
+  plugins.forEach(function(p){list.push({plugin:p,name:p.name,icon:p.icon})});
+  return list;
+}
+function launch(a){a.plugin?openPlugin(a.plugin):openApp(a)}
+function renderIcons(){
+  iconsEl.innerHTML='';
+  allApps().forEach(function(a){
+    var b=el('button','ic');
+    b.appendChild(el('span','g',a.icon));b.appendChild(el('span','n',a.name));
+    b.onclick=function(){launch(a)};iconsEl.appendChild(b);
+  });
+}
+function renderStart(){
+  startEl.innerHTML='';
+  allApps().forEach(function(a){
+    var b=el('button');b.appendChild(el('span','g',a.icon));b.appendChild(el('span',null,a.name));
+    b.onclick=function(){startEl.classList.remove('open');launch(a)};startEl.appendChild(b);
+  });
+  startEl.appendChild(document.createElement('hr'));
+  var add=el('button');add.appendChild(el('span','g','＋'));add.appendChild(el('span',null,'Add plugin from GitHub'));
+  add.onclick=function(){startEl.classList.remove('open');openApp(builtins[2])};
+  startEl.appendChild(add);
+}
+function refresh(){
+  renderIcons();renderStart();
+  wins.forEach(function(w){if(w.refreshList)w.refreshList()});
+}
+$('#startbtn').onclick=function(e){e.stopPropagation();startEl.classList.toggle('open')};
+document.addEventListener('pointerdown',function(e){
+  if(!startEl.contains(e.target)&&e.target!==$('#startbtn')) startEl.classList.remove('open');
+});
+
+function tick(){
+  var d=new Date();
+  $('#clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+tick();setInterval(tick,20000);
+refresh();
+})();
+</script>
+</body>
+</html>
